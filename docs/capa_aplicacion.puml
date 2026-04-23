@@ -1,0 +1,90 @@
+@startuml
+title Tic-Tac-Toe Server — Capa de Aplicación
+
+' ══════════════════════════════════════════════════════════════
+'  SKIN — Tema unificado del proyecto TicTacToeHeaven
+' ══════════════════════════════════════════════════════════════
+skinparam backgroundColor #F8F9FA
+skinparam defaultFontName Arial
+skinparam defaultFontSize 12
+skinparam roundcorner 8
+skinparam shadowing false
+skinparam class {
+    BackgroundColor #FFFFFF
+    BorderColor     #495057
+    FontColor       #212529
+    HeaderBackgroundColor #E9ECEF
+}
+skinparam interface {
+    BackgroundColor #FFFFFF
+    BorderColor     #6C757D
+}
+skinparam package {
+    BackgroundColor #FAFAFA
+    BorderColor     #CED4DA
+    FontColor       #343A40
+    FontStyle       bold
+}
+skinparam arrow {
+    Color           #495057
+    FontColor       #495057
+    FontSize        11
+}
+
+package "application" {
+
+    package "commands" {
+        enum CommandType {
+            AUTHENTICATE
+            CREATE
+            JOIN
+            LEAVE
+            LIST
+            MOVE
+            REMATCH
+            UPDATE_ROOM_NAME
+        }
+        
+        class CommandRequest {
+            - type : CommandType
+            - payload : Map<String, String>
+        }
+        
+        class CommandResponse {
+            - status : StatusCode
+            - payload : Map<String, String>
+        }
+    }
+
+    package "usecases" {
+        interface UseCase <<interface>> {
+            + handle(CommandRequest, SessionId) : CommandResponse
+        }
+        
+        class AuthenticateUseCase
+        class CreateGameUseCase
+        class JoinGameUseCase
+        class LeaveGameUseCase
+        class ListGamesUseCase
+        class MoveUseCase
+        class RematchUseCase
+        class UpdateRoomNameUseCase
+    }
+
+    package "session" {
+        class SessionId <<Value Object>>
+        class Session <<Entity>> {
+            - sessionId : SessionId
+            - playerId : PlayerId
+            - connected : boolean
+            - disconnectedAt : Instant
+            - lastSeen : Instant
+            --
+            + hasTimedOut(graceSeconds) : boolean
+        }
+    }
+}
+
+' Relaciones
+usecases ..|> UseCase
+@enduml

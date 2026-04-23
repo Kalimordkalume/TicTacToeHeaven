@@ -1,0 +1,93 @@
+@startuml
+title Tic-Tac-Toe Server — Capa de Infraestructura (Precisión Técnica)
+
+' ══════════════════════════════════════════════════════════════
+'  SKIN — Tema unificado del proyecto TicTacToeHeaven
+' ══════════════════════════════════════════════════════════════
+skinparam backgroundColor #F8F9FA
+skinparam defaultFontName Arial
+skinparam defaultFontSize 12
+skinparam roundcorner 8
+skinparam shadowing false
+skinparam class {
+    BackgroundColor #FFFFFF
+    BorderColor     #495057
+    FontColor       #212529
+    HeaderBackgroundColor #E9ECEF
+}
+skinparam interface {
+    BackgroundColor #FFFFFF
+    BorderColor     #6C757D
+}
+skinparam package {
+    BackgroundColor #FAFAFA
+    BorderColor     #CED4DA
+    FontColor       #343A40
+    FontStyle       bold
+}
+skinparam arrow {
+    Color           #495057
+    FontColor       #495057
+    FontSize        11
+}
+
+package "infrastructure" {
+
+    package "network" {
+        interface Connection <<interface>> {
+            + receive() : CommandRequest
+            + send(CommandResponse) : void
+            + sendEvent(GameEvent) : void
+            + close() : void
+            + isOpen() : boolean
+        }
+
+        class TcpConnection
+        class ConnectionRegistry {
+            - connections : Map<SessionId, Connection>
+            + register(SessionId, Connection) : void
+            + sendTo(SessionId, GameEvent) : void
+            + broadcast(GameEvent) : void
+        }
+    }
+
+    package "server" {
+        class GameServer {
+            - port : int
+            - dispatcher : CommandDispatcher
+            - sessionRepository : SessionRepository
+            - gameRoomRepository : GameRoomRepository
+            + start(): void
+        }
+
+        class ClientHandler <<Runnable>> {
+            - socket : Socket
+            - dispatcher : CommandDispatcher
+            - sessionRepository : SessionRepository
+            - gameRoomRepository : GameRoomRepository
+            + run(): void
+        }
+
+        class SessionCleanupService <<Runnable>> {
+            - sessionRepository : SessionRepository
+            - gameRoomRepository : GameRoomRepository
+            - connectionRegistry : ConnectionRegistry
+            - graceSeconds : int
+            + run() : void
+        }
+    }
+
+    package "persistence" {
+        interface SessionRepository <<interface>>
+        interface GameRoomRepository <<interface>>
+        interface MatchRepository <<interface>>
+        
+        class InMemorySessionRepository
+        class InMemoryGameRoomRepository
+        class HttpMatchRepository
+    }
+}
+
+GameServer --> ClientHandler : > spawns
+GameServer --> SessionCleanupService : > manages
+@enduml

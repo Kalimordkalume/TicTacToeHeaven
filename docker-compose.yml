@@ -1,0 +1,43 @@
+services:
+  tictactoe-db:
+    image: postgres:15-alpine
+    container_name: tictactoe-db
+    environment:
+      POSTGRES_DB: tictactoe
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    ports:
+      - "5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  tictactoe-api:
+    build:
+      context: .
+      dockerfile: api/Dockerfile
+    container_name: tictactoe-api
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://tictactoe-db:5432/tictactoe
+      SPRING_DATASOURCE_USERNAME: postgres
+      SPRING_DATASOURCE_PASSWORD: postgres
+    ports:
+      - "8080:8080"
+    depends_on:
+      tictactoe-db:
+        condition: service_healthy
+
+  tictactoe-server:
+    build:
+      context: .
+      dockerfile: server/Dockerfile
+    container_name: tictactoe-server
+    environment:
+      API_URL: http://tictactoe-api:8080
+    ports:
+      - "5555:5555"
+    depends_on:
+      tictactoe-api:
+        condition: service_started

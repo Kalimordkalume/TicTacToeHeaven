@@ -1,0 +1,74 @@
+@startuml
+title Tic-Tac-Toe Server — Flujo de Abandono y Timeout
+
+' ══════════════════════════════════════════════════════════════
+'  SKIN — Tema unificado del proyecto TicTacToeHeaven
+' ══════════════════════════════════════════════════════════════
+skinparam backgroundColor #F8F9FA
+skinparam defaultFontName Arial
+skinparam defaultFontSize 12
+skinparam roundcorner 8
+skinparam shadowing false
+skinparam sequence {
+    ArrowColor          #495057
+    LifeLineBorderColor #495057
+    LifeLineBackgroundColor #E9ECEF
+    ParticipantBorderColor  #495057
+    ParticipantBackgroundColor #FFFFFF
+    ParticipantFontColor    #212529
+    ActorBorderColor        #495057
+    ActorBackgroundColor    #F8F9FA
+    BoxBackgroundColor      #FAFAFA
+    BoxBorderColor          #CED4DA
+}
+skinparam note {
+    BackgroundColor #FFF9C4
+    BorderColor     #F9A825
+    FontColor       #555555
+}
+
+participant "Client (Host)" as CH
+participant "TCP Server / ClientHandler" as CS
+participant "Session" as S
+participant "SessionCleanupService" as SCS
+participant "GameRoom" as GR
+participant "ConnectionRegistry" as CR
+participant "Client (Opponent)" as CO
+
+autonumber
+
+== Escenario 1: Host se desconecta ==
+
+CH -> CS : Socket Closed (Abruptly)
+activate CS
+CS -> S : setConnected(false)
+note right: Start 15s grace period\nif status is PLAYING
+CS -> CS : cleanup()
+deactivate CS
+
+== Escenario 2: Monitor de Limpieza (Background) ==
+
+loop every few seconds
+    SCS -> S : checkTimeout(15s)
+    alt Timeout Expired
+        SCS -> GR : abandon(playerId)
+        activate GR
+        GR -> GR : setStatus(FINISHED)
+        deactivate GR
+        
+        SCS -> CR : sendTo(opponentId, PLAYER_ABANDONED)
+        CR -> CO : EVENT PLAYER_ABANDONED
+        
+        SCS -> SCS : Terminate Session
+    else Still in grace period
+        SCS -> SCS : No action
+    end
+end
+
+== Escenario 3: Cliente pulsa 'X' (Cierre Elegante) ==
+
+CH -> CS : COMMAND LEAVE [roomId]
+CS -> GR : abandon(playerId)
+CS -> CO : EVENT PLAYER_ABANDONED (Immediate)
+CH -> CS : Socket Closed
+@enduml

@@ -1,0 +1,193 @@
+@startuml
+
+title Tic-Tac-Toe Heaven — Arquitectura Lógica de Clases y Paquetes
+
+skinparam backgroundColor #FFFFFF
+skinparam defaultFontName Arial
+skinparam roundcorner 5
+
+' ══════════════════════════════════════════════
+'  MÓDULO SHARED (CONTRATOS)
+' ══════════════════════════════════════════════
+package "kalume.tictactoe.shared" as shared_mod <<Module>> #F8F8F8 {
+    package "domain" as shared_dom {
+        class Move <<record>> {
+            + row : int
+            + col : int
+            + symbol : String
+        }
+        class MatchRecord <<record>> {
+            + roomId : String
+            + playerX : String
+            + playerO : String
+            + result : String
+            + history : List<Move>
+            + timestamp : Instant
+        }
+    }
+    
+    package "protocol" as shared_prot {
+        class CommandRequest {
+            + type : CommandType
+            + payload : Map<String, Object>
+        }
+        class CommandResponse {
+            + status : StatusCode
+            + payload : Map<String, Object>
+        }
+        enum CommandType {
+            AUTHENTICATE
+            CREATE_GAME
+            JOIN_GAME
+            MOVE
+            REMATCH
+            LEAVE
+        }
+        enum GameEvent {
+            MOVE_MADE
+            GAME_FINISHED
+            PLAYER_JOINED
+            ROOM_UPDATED
+        }
+        enum StatusCode {
+            SUCCESS
+            ERROR
+            NOT_FOUND
+            UNAUTHORIZED
+        }
+    }
+}
+
+' ══════════════════════════════════════════════
+'  MÓDULO CLIENTE (JAVAFX)
+' ══════════════════════════════════════════════
+package "kalume.tictactoe.client" as client_mod #E1F5FE {
+    package "ui" as c_ui {
+        class LobbyController {
+            - lobbyService : LobbyService
+            + handleConnect() : void
+        }
+        class GameController {
+            - gameService : GameService
+            + handleMove(int, int) : void
+        }
+    }
+    
+    package "application" as c_app {
+        class LobbyService {
+            - gateway : ServerGateway
+            + authenticate(String) : void
+        }
+        class GameService {
+            - gateway : ServerGateway
+            + makeMove(int, int) : void
+        }
+    }
+    
+    package "infrastructure" as c_infra {
+        interface ServerGateway <<interface>>
+        class TcpServerGateway {
+            - socket : Socket
+            - sslContext : SSLContext
+            + sendCommand(CommandRequest) : void
+        }
+    }
+}
+
+' ══════════════════════════════════════════════
+'  MÓDULO SERVIDOR (GAME CORE)
+' ══════════════════════════════════════════════
+package "kalume.tictactoe.server" as server_mod #FFF3E0 {
+    package "domain" as s_dom {
+        class GameRoom <<AggregateRoot>> {
+            - id : GameRoomId
+            - status : RoomStatus
+            + recordMove(Move) : void
+        }
+        package "events" as s_events {
+            class GameFinishedEvent <<DomainEvent>>
+        }
+        interface MatchRepository <<interface>>
+    }
+
+    package "application" as s_app {
+        class CommandDispatcher {
+            + dispatch(CommandRequest) : CommandResponse
+        }
+        class EventBus {
+            + publish(DomainEvent) : void
+        }
+        package "usecases" as s_use {
+            class MoveUseCase
+        }
+    }
+
+    package "infrastructure" as s_infra {
+        class GameServer {
+            + start() : void
+        }
+        class ClientHandler <<VirtualThread>> {
+            + run() : void
+        }
+        class HttpMatchRepository {
+            - apiUrl : String
+            + save(MatchRecord) : void
+        }
+    }
+}
+
+' ══════════════════════════════════════════════
+'  MÓDULO API (PERSISTENCIA)
+' ══════════════════════════════════════════════
+package "kalume.tictactoe.api" as api_mod #F1F8E9 {
+    package "controller" as a_ctrl {
+        class MatchController {
+            - repository : JpaMatchRepository
+            + saveMatch(MatchRecord) : ResponseEntity
+        }
+    }
+    
+    package "entity" as a_ent {
+        class MatchEntity <<Entity>> {
+            - id : UUID
+            - history : List<Move> <<JSONB>>
+        }
+    }
+}
+
+database "PostgreSQL" as node_db #ECEFF1 {
+    entity matches <<Table>> {
+        * id : UUID
+        --
+        history : JSONB
+        timestamp : TIMESTAMP
+    }
+}
+
+' ══════════════════════════════════════════════
+'  RELACIONES LÓGICAS
+' ══════════════════════════════════════════════
+
+' Comunicación entre Capas de Infraestructura
+c_infra.TcpServerGateway ..> s_infra.GameServer : "TLS Socket (9999)"
+s_infra.HttpMatchRepository ..> a_ctrl.MatchController : "REST POST (8080)"
+a_ctrl.MatchController ..> node_db : "JDBC / Hibernate"
+
+' Dependencias de Contratos
+shared_mod <.. client_mod
+shared_mod <.. server_mod
+shared_mod <.. api_mod
+
+' Flujo Interno Servidor
+s_infra.GameServer --> s_infra.ClientHandler : "> spawns"
+s_infra.ClientHandler --> s_app.CommandDispatcher : "> routes"
+s_app.CommandDispatcher --> s_use : "> executes"
+s_use --> s_dom : "> modifies"
+s_dom.GameRoom --> s_app.EventBus : "> publishes"
+s_app.EventBus --> s_infra.HttpMatchRepository : "> triggers persistence"
+
+' Flujo Interno Cliente
+c_ui.LobbyController --> c_app.LobbyService
+c_app.LobbyService --> c_infra.TcpServerGateway : "> sendCommand"
+
+@enduml
