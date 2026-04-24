@@ -1,0 +1,125 @@
+Compendio de Tests para el Módulo Server
+=========================================
+
+Alcance: Capa de dominio y capa de aplicación (CommandDispatcher).
+Las clases de infraestructura (GameServer, ClientHandler, ConnectionRegistry, SessionCleanupService)
+dependen de sockets, hilos y recursos de sistema — no se incluyen en los tests unitarios.
+
+-----------------------------------------
+PAQUETE domain.player
+-----------------------------------------
+
+Clase PlayerName (Value Object)
+  Verificar que "of" con un nombre válido (ej. "Abraham") crea correctamente el objeto.
+  Verificar que "createAnonymous()" crea un PlayerName con valor "Anonymous".
+  Verificar que null produce PlayerException.
+  Verificar que un String vacío ("") o en blanco ("   ") produce PlayerException.
+  Verificar que un nombre con longitud menor a 3 caracteres (ej. "AB") produce PlayerException.
+  Verificar que un nombre con longitud mayor a 100 caracteres produce PlayerException.
+  Verificar que un nombre en el límite exacto (3 caracteres) es válido.
+  Verificar que un nombre en el límite exacto (100 caracteres) es válido.
+  Verificar igualdad: dos PlayerName con el mismo valor son iguales.
+  Verificar que toString() retorna el valor del nombre.
+
+Clase PlayerAge (Value Object)
+  Verificar que "of" con un valor válido (ej. 25) crea correctamente el objeto.
+  Verificar que una edad negativa produce PlayerException.
+  Verificar que una edad mayor que 150 produce PlayerException.
+  Verificar que 0 es válido (límite inferior).
+  Verificar que 150 es válido (límite superior).
+  Verificar igualdad: dos PlayerAge con el mismo valor son iguales.
+  Verificar que toString() retorna el valor numérico como String.
+
+Clase PlayerEmail (Value Object)
+  Verificar que "of" con un email válido (ej. "user@example.com") crea correctamente el objeto.
+  Verificar que null produce PlayerException.
+  Verificar que un String sin "@" produce PlayerException.
+  Verificar que un String sin dominio (ej. "user@") produce PlayerException.
+  Verificar que un email con espacios alrededor se normaliza (trim + lowercase).
+  Verificar que un email en mayúsculas se normaliza a minúsculas.
+  Verificar que provider() extrae correctamente la parte del dominio.
+  Verificar que un email excesivamente largo (> 255 caracteres) produce PlayerException.
+  Verificar igualdad: dos PlayerEmail normalizados idénticos son iguales.
+
+Clase Player (Entity)
+  Verificar que createGuest() crea un jugador con nombre "Anonymous" y símbolo NONE.
+  Verificar que createGuest() con PlayerId null produce PlayerException.
+  Verificar que changeName() actualiza el nombre correctamente.
+  Verificar que changeName(null) produce PlayerException.
+  Verificar que changeAge() actualiza la edad correctamente.
+  Verificar que changeAge(null) produce PlayerException.
+  Verificar que changeEmail() actualiza el email correctamente.
+  Verificar que changeEmail(null) produce PlayerException.
+  Verificar que assignSymbol() asigna X o O correctamente.
+  Verificar que assignSymbol(null) produce PlayerException.
+  Verificar igualdad: dos Players con el mismo PlayerId son iguales (identidad por ID, no por nombre/email).
+  Verificar que dos Players con distinto PlayerId son diferentes, aunque tengan el mismo nombre.
+
+-----------------------------------------
+PAQUETE domain
+-----------------------------------------
+
+Clase Game (Entity)
+  Verificar que startNew() crea un juego con tablero vacío, turno X y estado IN_PROGRESS.
+  Verificar que makeMove() con X en el primer turno coloca el símbolo y cambia el turno a O.
+  Verificar que makeMove() fuera de turno (ej. O intenta jugar cuando es turno de X) lanza IllegalStateException.
+  Verificar que makeMove() sobre un juego finalizado lanza IllegalStateException.
+  Verificar que tras una secuencia de 5 movimientos que resulta en victoria de X, el estado es X_WON.
+  Verificar que tras una secuencia de 9 movimientos sin ganador, el estado es DRAW.
+  Verificar que history() devuelve la lista de movimientos en orden y es inmodificable.
+  Verificar que isFinished() retorna false durante el juego y true tras victoria o empate.
+
+Clase GameRoom (Aggregate Root)
+  * Creación:
+    Verificar que create() produce una sala en estado WAITING_FOR_PLAYER.
+    Verificar que el host (player1) se asigna automáticamente como X.
+    Verificar que create() con nombre null o vacío asigna "Unnamed Room".
+    Verificar que create() con nombre válido lo preserva.
+
+  * Join:
+    Verificar que join() de un segundo jugador inicia el juego (estado pasa a PLAYING).
+    Verificar que el guest se asigna automáticamente como O.
+    Verificar que join() sobre una sala que ya está PLAYING lanza IllegalStateException.
+    Verificar que join() emite un GameStartedEvent con ambos jugadores.
+
+  * onMoveRequest:
+    Verificar que un movimiento válido del jugador cuyo turno es correcto se procesa sin excepción.
+    Verificar que un movimiento de un jugador que no está en la sala lanza IllegalStateException.
+    Verificar que un movimiento emite un MovePlayedEvent con roomId, playerId, row y col.
+    Verificar que un movimiento que produce victoria emite GameFinishedEvent y cambia el estado a FINISHED.
+
+  * requestRematch:
+    Verificar que el perdedor puede solicitar rematch (no lanza excepción).
+    Verificar que el ganador NO puede proponer rematch (lanza IllegalStateException).
+    Verificar que en un DRAW, cualquiera de los dos puede proponer.
+    Verificar que un jugador no puede solicitar rematch dos veces (lanza IllegalStateException).
+    Verificar que cuando ambos jugadores solicitan rematch, el juego se reinicia (estado PLAYING, nuevo tablero).
+    Verificar que requestRematch() fuera del estado FINISHED lanza IllegalStateException.
+
+  * abandon:
+    Verificar que abandonar durante WAITING_FOR_PLAYER pone la sala en FINISHED.
+    Verificar que abandonar durante PLAYING emite GameFinishedEvent con el oponente como ganador.
+    Verificar que abandonar durante FINISHED no tiene efecto (silencioso).
+
+  * getOpponentOf:
+    Verificar que retorna el PlayerId del oponente cuando ambos jugadores existen.
+    Verificar que retorna Optional.empty() si solo hay un jugador (host busca oponente).
+    Verificar que retorna Optional.empty() si el PlayerId proporcionado no pertenece a la sala.
+
+  * Eventos de dominio (AggregateRoot):
+    Verificar que pullDomainEvents() devuelve los eventos acumulados y vacía la lista interna.
+    Verificar que tras pullDomainEvents(), una segunda llamada retorna lista vacía.
+
+  * updateName:
+    Verificar que updateName() con un nombre válido lo actualiza.
+    Verificar que updateName(null) o updateName("   ") no modifica el nombre actual.
+
+-----------------------------------------
+PAQUETE application
+-----------------------------------------
+
+Clase CommandDispatcher
+  Verificar que un comando registrado se despacha correctamente al UseCase asociado.
+  Verificar que un comando no registrado retorna CommandResponse.error().
+  Verificar que si un UseCase lanza excepción, el dispatcher retorna CommandResponse.error() con el mensaje.
+  Verificar que register() sobreescribe un handler previo para el mismo CommandType.

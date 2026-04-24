@@ -1,0 +1,67 @@
+Compendio de Tests para el Paquete de Protocolo:
+
+Clase CommandRequest
+
+Para todos los posibles CommandType en el paquete de protocolo, se debe realizar un test de construcción de una
+CommandRequest válida, se debe validar que la construcción sea correcta, y que los campos raw con los que se fabrica aparezcan y sean accesibles en el objeto en sí.
+Asegurarse que es inmutable.
+
+Clase CommandResponse
+Para todos los posibles StatusCode se ha de crear un CommandResponse adecuado, se debe comprobar que los RAW con los que se crea aparecen en el objeto.
+
+Debe poder asegurarse que el CommandResponse es inmutable.
+
+Probar con todos los StatusCode.
+
+
+Clase GameEvent
+Comprobar que se pueden crear GameEvent adecuadamente. Verificar inmutabilidad.
+
+Compendio de Tests para el paquete domain
+
+Clase SessionId
+Asegurarse que es inmutable
+Asegurarse de que 2 session Id creados con random() son distintos.
+Asegurarse de que 2 session Id creados con from desde el mismo UUID son iguales.
+Asegurarse que 2 session Id creados con el mismo String son iguales.
+Asegurarse de que una creación nula no se puede dar.
+
+Clase PlayerId
+Asegurarse que es inmutable
+Asegurarse de que 2 player Id creados con newId() son distintos.
+Asegurarse de que 2 player Id creados con from desde el mismo UUID son iguales.
+Asegurarse que 2 player Id creados con el mismo String son iguales.
+
+Clase Move
+Asegurarse que es inmutable
+Asegurarse de que un Move solo puede tener un Symbol.X o Symbol.O.
+Asegurarse de que un Move con Symbol.NONE produce exception.
+
+Clase MatchRecord
+(Lo dejo a tu discreción)
+
+Clase GameRoomId
+Asegurarse que es inmutable
+Asegurar que 2 random GameRoomId son distintos.
+Asegurarse que desde un mismo UUUID y de un mismo String se pueda crear un GameRoomId y sean idénticos.
+Asegurarse que los formatos de String sean correctos.
+
+Clase GameBoard
+Asegurarse que un table nacido desde emptyBoard, se construye con un 3 x 3, cuyo contenido de símbolos es NONE.
+
+Asegurarse que no se puede colocar un símbolo NONE en un tablero cualquiera.
+
+Asegurarse que no se puede colocar un símbolo fuera del rango del tablero (3x3).
+
+Asegurarse que no se puede colocar un símbolo donde ya hay un símbolo.
+
+Asegurarse que se puede extraer correctamente el símbolo de una celda.
+
+Asegurarse de que un tablero "vacío" retorna false con el método isFull.
+
+Asegurarse de que un tablero lleno de símbolos retorna true.
+
+Generar todos los estados posibles de un tablero con distintas instancias de un GameBoard. (generar un método adicional en GameBoard para facilitar esta tarea haciendo uso de Grids3x3 y que las acepte el constructor).
+Verificar que todos los métodos de check funcionan correctamente contra estas instancias.
+
+Verificar que el método validatePosition funciona correctamente.
